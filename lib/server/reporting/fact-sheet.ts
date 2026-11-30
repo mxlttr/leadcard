@@ -17,7 +17,7 @@ export type ReportSnapshot = {
   players: PlayerSnapshot[];
 };
 
-export const FACT_SHEET_VERSION = "5";
+export const FACT_SHEET_VERSION = "6";
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const MIN_IN_ROUND_COVERAGE_PERCENT = 50;
 
@@ -342,13 +342,31 @@ export function buildFactSheet(
   const knownIds = new Set(
     snapshots.flatMap((s) => s.players.map((p) => p.playerId)),
   );
+  const knownPlayers = new Map(
+    snapshots.flatMap((snapshot) =>
+      snapshot.players.map((player) => [player.playerId, player] as const),
+    ),
+  );
+  const latestPlayers = [...latest.players];
   const missingPlayers = [...knownIds]
-    .filter((id) => !latest.players.some((p) => p.playerId === id))
+    .filter((id) => !latest.players.some((player) => player.playerId === id))
+    .filter((id) => {
+      const player = knownPlayers.get(id);
+      if (!player) return true;
+      if (
+        !matchTerminalResult(
+          player,
+          [...knownPlayers.values()],
+          officialResults,
+        )
+      )
+        return true;
+      latestPlayers.push(player);
+      return false;
+    })
     .sort(compare);
   if (missingPlayers.length) gaps.push("players-missing-from-latest-snapshot");
-  const latestPlayers = [...latest.players].sort((a, b) =>
-    compare(a.playerId, b.playerId),
-  );
+  latestPlayers.sort((a, b) => compare(a.playerId, b.playerId));
   const inRoundStartPatterns = inferInRoundStartPatterns(
     snapshots,
     knownIds,

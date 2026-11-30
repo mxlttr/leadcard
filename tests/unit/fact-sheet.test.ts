@@ -88,6 +88,38 @@ describe("archived tournament facts", () => {
     );
   });
 
+  it("accepts an officially confirmed DNF missing from the final snapshot", () => {
+    const input = source(hubertus);
+    const player = input[1].players[0];
+    player.name = "Nora Wrobel";
+    player.division = "Damen Master 40";
+    input[0].players.push(structuredClone(player));
+    input[1].players.shift();
+    const context = {
+      sourceUrl: "https://turniere.discgolf.de/results",
+      tournamentId: input[1].tournament.id,
+      fetchedAt: "2026-11-29T00:00:00Z",
+      reportedAt: null,
+      finalized: true,
+      resultsFingerprint: "dnf",
+      results: [
+        {
+          name: "Wrobel, Nora",
+          division: "WM40",
+          status: "DNF" as const,
+          gtNumber: "135",
+        },
+      ],
+    };
+    const facts = buildFactSheet(input, context);
+    expect(facts.completion.gaps).not.toContain(
+      "players-missing-from-latest-snapshot",
+    );
+    expect(
+      facts.players.find((p) => p.name === "Nora Wrobel")?.resultStatus,
+    ).toBe("DNF");
+  });
+
   it("preserves ties without manufacturing a playoff winner", () => {
     const snapshot = source(hubertus)[1];
     const player = snapshot.players.find((p) => p.division === "Damen");

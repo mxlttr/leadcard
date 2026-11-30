@@ -187,7 +187,9 @@ function normalizedDivision(value: string) {
   return value
     .normalize("NFC")
     .toLocaleLowerCase("de")
-    .replace(/[^\p{L}\p{N}]+/gu, "");
+    .replace(/[^\p{L}\p{N}]+/gu, "")
+    .replace(/^damenmaster/, "wm")
+    .replace(/^master/, "m");
 }
 
 /** Returns a result only when the exact normalized name identifies one player. */
