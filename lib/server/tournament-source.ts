@@ -510,7 +510,6 @@ export function parseSubEvents(html: string, parentId: string) {
               url.searchParams.get("sp") ?? "",
             ) ||
             !id ||
-            !/^\d+$/.test(id) ||
             id === parentId
           )
             return;
@@ -572,11 +571,18 @@ async function loadDynamicTournamentCatalog(): Promise<TournamentSummary[]> {
   const windowEnd = new Date(now);
   windowEnd.setDate(windowEnd.getDate() + ACTIVE_WINDOW_DAYS);
 
+  const listingHeaders = $("#list_tournaments thead th")
+    .map((_, cell) => sanitizeText($(cell).text()).toLocaleLowerCase("de-DE"))
+    .get();
+  const combinedDateIndex = listingHeaders.indexOf("datum");
+  const nameIndex = listingHeaders.indexOf("turnier");
+  const courseIndex = listingHeaders.indexOf("austragungsort");
+
   const baseTournaments = $("#list_tournaments tbody tr")
     .map((_, row) => {
-      const cells = $(row).find("td");
-      const hasExcludedBadge = cells
-        .eq(0)
+      const cells = $(row).children("td");
+      const nameCell = cells.eq(nameIndex >= 0 ? nameIndex : 0);
+      const hasExcludedBadge = nameCell
         .find(".badge")
         .toArray()
         .some((badge) =>
@@ -589,8 +595,7 @@ async function loadDynamicTournamentCatalog(): Promise<TournamentSummary[]> {
         return null;
       }
 
-      const eventLink = cells
-        .eq(0)
+      const eventLink = nameCell
         .find("a[href*='sp=view'][href*='id=']")
         .first();
       const href = eventLink.attr("href");
@@ -601,22 +606,28 @@ async function loadDynamicTournamentCatalog(): Promise<TournamentSummary[]> {
 
       const url = new URL(href, "https://turniere.discgolf.de/");
       const id = url.searchParams.get("id");
-      const startDateSort = Number(cells.eq(2).attr("data-sort"));
-      const endDateSort = Number(cells.eq(3).attr("data-sort"));
+      // The redesigned listing combines start/end dates in one cell. Read
+      // its visible range, since data-search contains only the start date.
+      const dateLabels =
+        combinedDateIndex >= 0
+          ? (sanitizeText(cells.eq(combinedDateIndex).text()).match(
+              /\d{2}\.\d{2}\.\d{4}/g,
+            ) ?? [])
+          : [];
       const startDateLabel =
-        cells.eq(2).attr("data-search")?.trim() ?? cells.eq(2).text().trim();
+        combinedDateIndex >= 0
+          ? (dateLabels[0] ?? "")
+          : (cells.eq(2).attr("data-search")?.trim() ??
+            cells.eq(2).text().trim());
       const endDateText =
-        cells.eq(3).attr("data-search")?.trim() ?? cells.eq(3).text().trim();
+        combinedDateIndex >= 0
+          ? (dateLabels.at(-1) ?? "")
+          : (cells.eq(3).attr("data-search")?.trim() ??
+            cells.eq(3).text().trim());
       const startDateKey = parseDateKey(startDateLabel);
       const endDateKey = parseDateKey(endDateText);
 
-      if (
-        !id ||
-        !startDateSort ||
-        !endDateSort ||
-        !startDateKey ||
-        !endDateKey
-      ) {
+      if (!id || !startDateKey || !endDateKey || endDateKey < startDateKey) {
         return null;
       }
 
@@ -634,7 +645,11 @@ async function loadDynamicTournamentCatalog(): Promise<TournamentSummary[]> {
       }
 
       const name = eventLink.text().replace(/\s+/g, " ").trim();
-      const course = cells.eq(1).text().replace(/\s+/g, " ").trim();
+      const course = cells
+        .eq(courseIndex >= 0 ? courseIndex : 1)
+        .text()
+        .replace(/\s+/g, " ")
+        .trim();
       const startParts = startDateKey.split("-").map(Number);
       const todayParts = todayKeyInBerlin(now).split("-").map(Number);
       const daysUntilStart = Math.max(
