@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 
 import { type AppLocale, getDictionary, isValidLocale } from "@/lib/i18n";
-import { getTournamentCatalog } from "@/lib/server/tournament-source";
+import { getShareTournament } from "@/lib/server/share-tournament";
+import type { TournamentSummary } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,23 +15,107 @@ export async function GET(request: Request) {
     : "en";
   const dictionary = getDictionary(locale);
   const tournamentId = searchParams.get("tournamentId");
-  let tournament: { name: string; course: string } | undefined;
+  let tournament: TournamentSummary | undefined;
 
   if (tournamentId) {
     try {
-      tournament = (await getTournamentCatalog()).find(
-        (item) => item.id === tournamentId,
-      );
+      tournament = await getShareTournament(tournamentId);
     } catch {
       tournament = undefined;
     }
   }
 
-  const title = tournament?.name ?? "Leadcard";
-  const subtitle = tournament?.course ?? dictionary.meta.description;
-  const context = tournament
-    ? dictionary.meta.tournamentContext
-    : dictionary.app.title.toLocaleUpperCase(locale);
+  if (tournament) {
+    const de = locale === "de";
+    const date = tournament.startDate && new Date(tournament.startDate);
+    const dateLabel =
+      date && Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat(locale, {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC",
+          }).format(date)
+        : "";
+    const status = {
+      finished: de ? "Endstand" : "Final standings",
+      recent: de ? "Ergebnisse" : "Results",
+      live: "Live",
+      today: de ? "Heute" : "Today",
+      upcoming: de ? "Demnächst" : "Upcoming",
+      tomorrow: de ? "Morgen" : "Tomorrow",
+      mock: "Demo",
+    }[tournament.status];
+    return new ImageResponse(
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          width: "100%",
+          height: "100%",
+          padding: "48px 64px",
+          background: "#101820",
+          color: "#f6f7f2",
+          borderLeft: "16px solid #c6f36a",
+          justifyContent: "space-between",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            fontSize: 28,
+          }}
+        >
+          <span style={{ color: "#c6f36a", letterSpacing: 3 }}>LEADCARD</span>
+          <span
+            style={{
+              background: "#c6f36a",
+              color: "#101820",
+              padding: "8px 20px",
+              borderRadius: 8,
+            }}
+          >
+            {status}
+          </span>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontWeight: 700,
+            fontSize:
+              tournament.name.length > 95
+                ? 47
+                : tournament.name.length > 55
+                  ? 60
+                  : 78,
+            lineHeight: 1.07,
+            letterSpacing: -2,
+          }}
+        >
+          {tournament.name}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            borderTop: "2px solid #455451",
+            paddingTop: 22,
+            fontSize: 30,
+          }}
+        >
+          <span>{tournament.course}</span>
+          <span style={{ color: "#c6f36a" }}>{dateLabel}</span>
+        </div>
+      </div>,
+      { width: 1200, height: 630 },
+    );
+  }
+  const title = "Leadcard";
+  const subtitle = dictionary.meta.description;
+  const context = dictionary.app.title.toLocaleUpperCase(locale);
 
   return new ImageResponse(
     <div

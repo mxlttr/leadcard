@@ -11,7 +11,8 @@ import {
   getDictionary,
   isValidLocale,
 } from "@/lib/i18n";
-import { getTournamentCatalog } from "@/lib/server/tournament-source";
+import { getShareTournament } from "@/lib/server/share-tournament";
+import type { TournamentSummary } from "@/lib/types";
 
 export async function generateMetadata({
   params,
@@ -30,14 +31,11 @@ export async function generateMetadata({
   const dictionary = getDictionary(locale);
   const translate = createTranslator(dictionary);
   const requestedTournamentId = (await searchParams).tournamentId;
-  let tournament: { id: string; name: string; course: string } | undefined;
+  let tournament: TournamentSummary | undefined;
 
   if (requestedTournamentId) {
     try {
-      const tournaments = await getTournamentCatalog();
-      tournament = tournaments.find(
-        (item) => item.id === requestedTournamentId,
-      );
+      tournament = await getShareTournament(requestedTournamentId);
     } catch {
       tournament = undefined;
     }
@@ -60,7 +58,7 @@ export async function generateMetadata({
   }`;
   const imageUrl = new URL(
     "/api/og",
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://leadcard.lutter.lol",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://app.leadcard.de",
   );
   imageUrl.searchParams.set("locale", locale);
   if (tournament) {
