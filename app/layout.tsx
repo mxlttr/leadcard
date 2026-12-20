@@ -41,7 +41,7 @@ export const metadata: Metadata = {
   title: "Leadcard",
   description: "Mobile-first live leaderboard for disc golf tournaments.",
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://leadcard.lutter.lol",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://app.leadcard.de",
   ),
   icons: {
     icon: "/icon.svg",
