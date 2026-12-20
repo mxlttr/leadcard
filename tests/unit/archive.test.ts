@@ -1,13 +1,14 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   Archive,
   ArchiveVersionChanged,
   InvalidArchiveCursor,
 } from "@/lib/server/archive";
 import type { LiveState } from "@/lib/server/live-state";
+import { notifySyndikat } from "@/lib/server/syndikat-notifications";
 import type { PlayerSnapshot } from "@/lib/types";
 
 const players = (step: number): PlayerSnapshot[] =>
@@ -87,6 +88,39 @@ describe("SQLite archive", () => {
         n: number;
       }
     ).n;
+
+  it("posts team starts and completed round scores once across restarts", async () => {
+    const snapshot = state(0);
+    const team = snapshot.players.slice(0, 2);
+    for (const player of team) {
+      player.club = "Disc Golf Syndikat e.V.";
+      player.rounds = player.rounds?.slice(0, 1);
+    }
+    const lastCard = team[1].rounds?.[0];
+    if (!lastCard) throw new Error("Missing test round");
+    lastCard.thru = 5;
+    archive.commit(snapshot, snapshot.players);
+    const post = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", post);
+    try {
+      await notifySyndikat(archive, "2506", "https://example.invalid");
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post.mock.calls[0][1].body).toContain("Runde 1 gestartet");
+      expect(post.mock.calls[0][1].body).not.toContain("Player 2");
+      archive.close();
+      archive = new Archive(join(dir, "archive.sqlite"));
+      lastCard.thru = "F";
+      snapshot.revision = 1;
+      archive.commit(snapshot, snapshot.players);
+      await notifySyndikat(archive, "2506", "https://example.invalid");
+      await notifySyndikat(archive, "2506", "https://example.invalid");
+      expect(post).toHaveBeenCalledTimes(2);
+      expect(post.mock.calls[1][1].body).toContain("Player 0 · 53 Würfe");
+      expect(post.mock.calls[1][1].body).toContain("Player 1 · 53 Würfe");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it("exports original report snapshots without replaying or changing the feed", () => {
     archive.commit(state(0), players(0));

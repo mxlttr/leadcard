@@ -131,7 +131,7 @@ export class Archive {
         const version = this.db.pragma("user_version", {
           simple: true,
         }) as number;
-        if (version > 8)
+        if (version > 9)
           throw new Error("Archive schema is newer than this application");
         if (version === 0) {
           this.db.exec(`
@@ -317,6 +317,14 @@ export class Archive {
               PRIMARY KEY(previous_snapshot_hash, current_snapshot_hash)
             );
             PRAGMA user_version = 8;
+          `);
+        }
+        if (version < 9) {
+          this.db.exec(`
+            CREATE TABLE syndikat_notifications (
+              event_key TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL, sent INTEGER NOT NULL DEFAULT 0
+            );
+            PRAGMA user_version = 9;
           `);
         }
       })

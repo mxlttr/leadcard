@@ -9,6 +9,7 @@ import {
 import { fetchOfficialResults } from "@/lib/server/reporting/official-results";
 import { savePostEventFactSheet } from "@/lib/server/reporting/post-event-results";
 import { fetchRatingsSnapshot } from "@/lib/server/reporting/ratings-client";
+import { notifySyndikat } from "@/lib/server/syndikat-notifications";
 import { getTournamentCatalog } from "@/lib/server/tournament-source";
 import type { TournamentSummary } from "@/lib/types";
 
@@ -31,6 +32,7 @@ type CollectorDependencies = {
   catalog: () => Promise<TournamentSummary[]>;
   pending?: () => string[];
   collect: (id: string, final?: boolean) => Promise<void>;
+  notifyTeam?: (id: string) => Promise<void>;
   checkAutomaticReport?: (tournamentId: string) => Promise<void>;
   checkAutomaticRatingsReport?: () => Promise<RatingsReportOutcome | undefined>;
   sweepRecentResults?: (tournamentId: string) => Promise<void>;
@@ -77,7 +79,11 @@ export function createCollector(dependencies: CollectorDependencies) {
             if (!id) break;
             try {
               await dependencies.collect(id, !activeIds.has(id));
-              await dependencies.checkAutomaticReport?.(id);
+              try {
+                await dependencies.checkAutomaticReport?.(id);
+              } finally {
+                await dependencies.notifyTeam?.(id);
+              }
               if (!activeIds.has(id)) pending.delete(id);
             } catch (error) {
               failed = true;
@@ -204,6 +210,10 @@ export function startCollector() {
   globalThis.leadcardCollector = createCollector({
     catalog: getTournamentCatalog,
     collect: collectTournament,
+    notifyTeam: async (id) => {
+      const url = process.env.SYNDIKAT_START_WEBHOOK_URL;
+      if (url) await notifySyndikat(getArchive(), id, url);
+    },
     checkAutomaticReport: async (tournamentId) => {
       if (process.env.LEADCARD_AUTO_REPORTS_ENABLED !== "true") return;
       savePostEventFactSheet(tournamentId);
