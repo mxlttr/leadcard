@@ -134,6 +134,7 @@
     "status": {
       "live": "Live",
       "finished": "Finished",
+      "finishedYesterday": "Finished yesterday",
       "finishedDaysAgo": "Finished {{count}} days ago",
       "today": "Today",
       "tomorrow": "Tomorrow",

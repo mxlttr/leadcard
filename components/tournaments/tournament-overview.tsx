@@ -76,9 +76,14 @@ function statusLabel(tournament: TournamentSummary, t: Translate) {
     (tournament.status === "recent" || tournament.status === "finished") &&
     tournament.daysSinceEnd
   ) {
-    return t("tournaments.status.finishedDaysAgo", {
-      count: tournament.daysSinceEnd,
-    });
+    return t(
+      tournament.daysSinceEnd === 1
+        ? "tournaments.status.finishedYesterday"
+        : "tournaments.status.finishedDaysAgo",
+      {
+        count: tournament.daysSinceEnd,
+      },
+    );
   }
 
   return t(

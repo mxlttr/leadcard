@@ -134,6 +134,7 @@
     "status": {
       "live": "Live",
       "finished": "Beendet",
+      "finishedYesterday": "Gestern beendet",
       "finishedDaysAgo": "Vor {{count}} Tagen beendet",
       "today": "Heute",
       "tomorrow": "Morgen",

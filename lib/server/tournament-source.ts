@@ -809,19 +809,28 @@ export function refreshTournamentRelativeDates(
     );
   };
   return tournaments.map((tournament) => {
-    const daysSinceEnd = tournament.endDate
-      ? Math.max(0, dayDifference(tournament.endDate))
-      : tournament.daysSinceEnd;
+    // Older archive entries stored the dates only in the display label.
+    const dates = tournament.roundLabel.match(
+      /^(\d{2}\.\d{2}\.\d{4})(?: - (\d{2}\.\d{2}\.\d{4}))?$/,
+    );
+    const startDate = tournament.startDate ?? (dates && parseDateKey(dates[1]));
+    const endDate =
+      tournament.endDate ?? (dates && parseDateKey(dates[2] ?? dates[1]));
+    const daysSinceEnd = endDate
+      ? Math.max(0, dayDifference(endDate))
+      : undefined;
     const { daysSinceEnd: _cachedDaysSinceEnd, ...summary } = tournament;
     return {
       ...summary,
-      ...(tournament.startDate
-        ? { daysUntilStart: Math.max(0, -dayDifference(tournament.startDate)) }
+      ...(endDate ? { endDate } : {}),
+      ...(startDate
+        ? { startDate, daysUntilStart: Math.max(0, -dayDifference(startDate)) }
         : {}),
       ...(daysSinceEnd !== undefined && daysSinceEnd <= ACTIVE_WINDOW_DAYS
         ? { daysSinceEnd }
         : {}),
-      ...(daysSinceEnd !== undefined && daysSinceEnd > ACTIVE_WINDOW_DAYS
+      ...((daysSinceEnd !== undefined && daysSinceEnd > ACTIVE_WINDOW_DAYS) ||
+      (daysSinceEnd === undefined && tournament.status === "recent")
         ? { status: "finished" as const }
         : {}),
     };

@@ -225,9 +225,14 @@ function TournamentListItem({
               {t("tournaments.status.finished")}
             </span>
             <span className="hidden sm:inline">
-              {t("tournaments.status.finishedDaysAgo", {
-                count: tournament.daysSinceEnd,
-              })}
+              {t(
+                tournament.daysSinceEnd === 1
+                  ? "tournaments.status.finishedYesterday"
+                  : "tournaments.status.finishedDaysAgo",
+                {
+                  count: tournament.daysSinceEnd,
+                },
+              )}
             </span>
           </>
         ) : (

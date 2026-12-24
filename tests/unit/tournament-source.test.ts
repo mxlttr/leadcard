@@ -162,6 +162,30 @@ describe("tournament-source", () => {
     ]);
   });
 
+  it("ages archived events using the last date in their label", () => {
+    const archived = {
+      id: "2450",
+      name: "Scheibensucher",
+      course: "Rüsselsheim",
+      roundLabel: "10.10.2026",
+      status: "recent" as const,
+      daysSinceEnd: 1,
+    };
+    const [old, recent, unknown] = refreshTournamentRelativeDates(
+      [
+        archived,
+        { ...archived, roundLabel: "10.10.2026 - 11.10.2026" },
+        { ...archived, roundLabel: "Round 1" },
+      ],
+      new Date("2026-10-18T12:00:00Z"),
+    );
+    expect(old).toMatchObject({ status: "finished", endDate: "2026-10-10" });
+    expect(old.daysSinceEnd).toBeUndefined();
+    expect(recent).toMatchObject({ status: "recent", daysSinceEnd: 7 });
+    expect(unknown.daysSinceEnd).toBeUndefined();
+    expect(unknown.status).toBe("finished");
+  });
+
   it("recalculates relative dates from cached event dates", () => {
     const tournament = {
       id: "2506",
